@@ -1,0 +1,41 @@
+# Settings for the pipeline (triage, extraction, scoring).
+# Nothing here knows the hidden skill. That lives in simulation.yaml.
+
+# Which message set to run on. clean is the templated set from bbg-generate,
+# messy is the harder set from bbg-rewrite.
+messages: messy
+
+llm:
+  backend: ollama            # ollama, or rules for the no-LLM fallback
+  url: http://localhost:11434
+  # If this exact tag is not installed, the first installed model whose name
+  # contains `model_hint` is used instead.
+  model: hf.co/unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q6_K
+  model_hint: qwen
+  workers: 4
+
+# How long after a message we judge it, in trading days. Trade ideas state
+# their own horizon, this is the fallback when they don't.
+default_horizon_days:
+  flow: 1
+  color: 2
+  preview: 1
+  idea: 10
+
+scoring:
+  # A registry rating of 5 becomes a prior score of +0.2, a 1 becomes -0.2,
+  # and 3 or no rating becomes 0.
+  prior_per_rating_point: 0.1
+  # How many independent calls the prior is worth. With 20, a source needs
+  # about 20 scored days before the data counts as much as the desk's opinion.
+  prior_strength: 20
+  # Below this many scored days a cell is shown as "too early to say".
+  min_days: 15
+  # A negative score sets the weight to zero. The source is traded against
+  # only when its t-statistic is this low or lower on at least min_days days.
+  fade_t_stat: -2.0
+
+backtest:
+  target_annual_vol_usd: 1000000   # every strategy is sized to this much risk a year
+  read_threshold: 0.05         # the digest shows calls whose weight is at least this, either sign
+  out_of_sample_from: "2026-06-01"

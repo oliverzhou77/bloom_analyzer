@@ -1,0 +1,77 @@
+# Who we listen to, and how much.
+#
+# Written by hand by the desk, so it's uneven on purpose. Some sources have
+# ratings, some only have notes, and the newer ones have almost nothing. That
+# is what a real one looks like.
+#
+# Ratings run 1 to 5 (3 = no view). Missing means no view. You can rate a
+# whole source with `overall`, or rate flow / idea / preview / color separately.
+# The scorer starts from these and moves away from them only as evidence builds.
+# The notes are for people, and later for the LLM to read.
+
+HALV:
+  name: Halvorsen Markets
+  ratings: {flow: 5, idea: 2}
+  notes: >
+    Best flow color on the street, they actually see the real money
+    tickets. Trade ideas are a different team and I've never made money
+    on them. Read the chat, skip the research emails.
+  contacts: [Nils on the 10y desk, Priya (sales)]
+
+KEST:
+  name: Kestrel Capital Markets
+  ratings: {idea: 4}
+  notes: "strategy team is sharp, curve ideas esp. flow color is meh / recycled"
+
+BRWT:
+  name: Brightwater Securities
+  ratings: {preview: 4, color: 3}
+  notes: |
+    Economists are good. Their CPI previews have been close the last few
+    prints. Long emails, read the first paragraph.
+    Haven't used them for trades.
+  last_reviewed: 2026-06
+
+MRLW:
+  name: Marlowe & Finch
+  ratings: {overall: 3}
+  notes: Solid, nothing special. Middle of the pack on everything.
+
+PMBG:
+  name: Pemberton Global
+  ratings: {flow: 4, idea: 4, preview: 3}
+  notes: >
+    Biggest balance sheet of the group, so they should see a lot.
+    They send a LOT of messages. Most of the PM team reads them.
+  # TODO: nobody has checked whether any of it is worth anything
+
+OSTR:
+  name: Ostrander Bank
+  ratings: {flow: 3, idea: 4}
+  notes: >
+    Ideas are well written and the rationale usually sounds right.
+    Ran the 5s30s flattener with them in Q1 and it worked.
+
+TDWL:
+  name: Tidewell Partners
+  notes: >
+    small shop, one trader (Marcus) writes everything. intraday color
+    sometimes useful? not sure. no strong view
+
+CRGN:
+  name: Corrigan Rates
+  ratings: {flow: 4}
+  notes: Good on flow. Ideas unknown, haven't followed them closely.
+  contacts: [Dev, Hannah]
+
+ASHB:
+  name: Ashby Street Advisors
+  notes: New, onboarded Oct 2026. Only a handful of emails so far.
+
+NGTE:
+  name: Northgate Financial
+  ratings: {overall: 2}
+  notes: >
+    Wordy. Lots of "on the one hand / on the other hand". Hard to pin
+    down what they actually think. Mostly keep them for the macro
+    calendar.

@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Source weighting</title>
+<style>
+  :root { --bg:#000; --panel:#0d0d0d; --ink:#f5a623; --hi:#ffffff; --muted:#9a8f7a; --line:#2a2a2a; --soft:#141414;
+          --accent:#4aa3ff; --pos:#3ddc84; --neg:#ff5a4f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15.5px/1.5 Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace; color:var(--ink); background:var(--bg); }
+  .wrap { max-width:1440px; margin:0 auto; padding:0 16px 60px; }
+  .top { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:8px 0; border-bottom:1px solid var(--line); }
+  h1 { font-size:15px; font-weight:700; margin:0; color:var(--hi); letter-spacing:.06em; text-transform:uppercase; }
+  h2 { font-size:14px; font-weight:700; margin:26px 0 6px; padding:3px 8px; background:#1c1c1c; color:var(--hi); text-transform:uppercase; letter-spacing:.05em; border-left:3px solid var(--ink); }
+  p { margin:6px 0; }
+  .muted { color:var(--muted); }
+  .small { font-size:14px; }
+  .pos { color:var(--pos); } .neg { color:var(--neg); }
+  nav { display:flex; gap:2px; margin:10px 0 14px; }
+  nav button { all:unset; cursor:pointer; padding:4px 14px; color:var(--ink); background:#1c1c1c; text-transform:uppercase; letter-spacing:.05em; }
+  nav button.on { background:var(--ink); color:#000; font-weight:700; }
+  nav button:focus-visible, .ctl button:focus-visible, .link:focus-visible { outline:1px solid var(--hi); outline-offset:1px; }
+  section { display:none; } section.on { display:block; }
+  table { border-collapse:collapse; width:100%; }
+  th { text-align:left; font-weight:400; color:var(--hi); font-size:13.5px; padding:3px 12px 3px 6px; background:#1c1c1c; white-space:nowrap; text-transform:uppercase; letter-spacing:.04em; }
+  td { padding:3px 12px 3px 6px; border-bottom:1px solid #161616; vertical-align:top; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:#1a1a1a; }
+  tr.detail > td { background:var(--panel); padding:10px 12px; border-left:3px solid var(--ink); }
+  .scroll { overflow-x:auto; }
+  .ctl { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .ctl button, .ctl input[type=date] { font:inherit; padding:2px 8px; border:1px solid var(--line); border-radius:0; background:#111; color:var(--ink); color-scheme:dark; }
+  .ctl button { cursor:pointer; }
+  .headline { margin:12px 0 8px; color:var(--hi); }
+  .headline b { color:var(--ink); }
+  .tag { display:inline-block; font-size:13px; padding:0 5px; border:1px solid var(--line); color:var(--muted); text-transform:uppercase; }
+  .tag.fade { color:var(--neg); border-color:var(--neg); }
+  .quote { border-left:2px solid var(--muted); padding-left:10px; margin:4px 0 8px; color:var(--hi); }
+  .link { all:unset; cursor:pointer; color:var(--accent); text-decoration:underline; }
+  .cell { display:block; font-variant-numeric:tabular-nums; color:var(--hi); }
+  .cell small { display:block; color:var(--muted); font-size:13px; }
+  .early, .early.cell { color:#666; }
+  td.pick { cursor:pointer; } td.pick:hover { outline:1px solid var(--ink); outline-offset:-1px; }
+  td.sel { outline:1px solid var(--hi); outline-offset:-1px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:1px; background:var(--line); border:1px solid var(--line); margin:4px 0; }
+  .stat { background:var(--bg); padding:8px 10px; }
+  .stat b { display:block; font-size:23px; font-weight:700; color:var(--hi); font-variant-numeric:tabular-nums; }
+  .stat span { color:var(--muted); font-size:13.5px; }
+  .bar { display:inline-block; height:8px; background:var(--pos); vertical-align:middle; }
+  .bar.neg { background:var(--neg); }
+  svg text { font:11px Menlo, Consolas, monospace; fill:var(--muted); }
+  ul { margin:6px 0; padding-left:18px; }
+  pre.f { margin:8px 0; padding:8px 12px; background:var(--panel); border-left:2px solid var(--ink); color:var(--hi); font:inherit; white-space:pre-wrap; overflow-x:auto; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:24px; } @media (max-width:800px) { .two { grid-template-columns:1fr; } }
+  .hbox { max-height:440px; overflow:auto; border:1px solid var(--line); }
+  .hbox td:first-child { white-space:nowrap; }
+  .hbox th { position:sticky; top:0; }
+  .txt { color:var(--muted); max-width:420px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Source weighting monitor</h1><div class="muted small" id="sub"></div></div>
+  <nav>
+    <button data-tab="today" class="on">Today</button>
+    <button data-tab="sources">Sources</button>
+    <button data-tab="evidence">Evidence</button>
+    <button data-tab="how">How it works</button>
+  </nav>
+
+  <section id="today" class="on">
+    <div class="ctl">
+      <button id="prev" aria-label="Previous day">&larr;</button>
+      <input type="date" id="day" aria-label="Date">
+      <button id="next" aria-label="Next day">&rarr;</button>
+      <label class="small muted"><input type="checkbox" id="hind" checked> Show outcome (hindsight)</label>
+    </div>
+    <div class="headline" id="headline"></div>
+    <div class="scroll"><table id="digest"></table></div>
+    <p class="small muted" id="rest"></p>
+  </section>
+
+  <section id="sources">
+    <pre class="f">score  = (d &times; avg + k &times; prior) / (d + k)      d = days with a scored call, k = 20
+weight = score if score &ge; 0, else 0           traded against only if t &le; &minus;2</pre><p class="muted">avg is the mean outcome of past calls. +0.20 is strong, 0 is no edge. Select a source or a cell for its history.</p>
+    <div class="scroll"><table id="grid"></table></div>
+    <p class="small muted" id="gridnote"></p>
+    <div id="hist"></div>
+  </section>
+
+  <section id="evidence">
+    <div id="ev"></div>
+  </section>
+
+  <section id="how">
+    <div id="flow"></div>
+  </section>
+</div>
+
+<script>
+const D = /*DATA*/null;
+const $ = (q) => document.querySelector(q);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sg = (x, d = 2) => (x > 0 ? "+" : x < 0 ? "\u2212" : "") + Math.abs(x).toFixed(d);
+const usd = (x) => (x < 0 ? "\u2212$" : "$") + Math.round(Math.abs(x)).toLocaleString("en-US");
+const pct = (x) => (x * 100).toFixed(0) + "%";
+const OUTRIGHT = ["2y", "5y", "10y", "30y"];
+const TYPES = ["flow", "idea", "preview", "color"];
+const TYPE_NAME = { flow: "Flow", idea: "Trade idea", preview: "Data preview", color: "Market color" };
+const TYPE_PLURAL = { flow: "flow reports", idea: "trade ideas", preview: "data previews", color: "market color notes" };
+const SRC = Object.fromEntries(D.sources.map((s) => [s.code, s]));
+const cl = (x) => x > 0 ? "pos" : x < 0 ? "neg" : "";
+const past = (code, ty, before) => D.calls.filter((c) => c.s === code && (!ty || c.ty === ty) && (!before || c.d < before))
+  .sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
+function histTable(list, withKind) {
+  return `<table class="small"><tr><th>Date</th>${withKind ? "<th>Type</th>" : ""}<th>Call</th><th>Levels</th><th class="num">Horizon</th>` +
+    `<th class="num">Weight</th><th class="num">Move</th><th class="num">Result</th><th>Message</th></tr>` +
+    list.map((c) => `<tr><td>${c.d}</td>${withKind ? `<td>${TYPE_NAME[c.ty]}</td>` : ""}<td>${view(c.i, c.dir)}</td>` +
+      `<td>${c.e != null ? `${lvl(c.i, c.e)} &rarr; ${lvl(c.i, c.tg)}` : ""}</td><td class="num">${c.h}d</td><td class="num">${sg(c.w)}</td>` +
+      `<td class="num ${cl(c.bp)}">${c.bp == null ? "open" : sg(c.bp, 1) + "bp"}</td><td class="num ${cl(c.o)}">${c.o == null ? "" : sg(c.o)}</td>` +
+      `<td><div class="txt" title="${esc(c.tx)}">${esc(c.tx)}</div></td></tr>`).join("") + `</table>`;
+}
+function spark(list) {
+  const pts = list.filter((c) => c.o != null).slice().reverse();
+  if (pts.length < 2) return "";
+  let cum = 0; const v = pts.map((c) => cum += c.o);
+  const W = 1000, H = 120, L = 46, R = 8, T = 8, B = 18, lo = Math.min(0, ...v), hi = Math.max(0, ...v);
+  const x = (i) => L + (W - L - R) * i / (v.length - 1), y = (q) => T + (H - T - B) * (1 - (q - lo) / ((hi - lo) || 1));
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Cumulative outcome">` +
+    `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#333"/>` +
+    `<text x="${L - 6}" y="${y(hi) + 4}" text-anchor="end">${sg(hi, 1)}</text><text x="${L - 6}" y="${y(lo) + 4}" text-anchor="end">${sg(lo, 1)}</text>` +
+    `<text x="${L}" y="${H - 4}">${pts[0].d}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${pts[pts.length - 1].d}</text>` +
+    `<path d="${v.map((q, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(q).toFixed(1)).join("")}" fill="none" stroke="${cum >= 0 ? "#3ddc84" : "#ff5a4f"}" stroke-width="1.5"/></svg>`;
+}
+let showHistory = () => {};
+
+$("#sub").textContent = `${D.funnel.messages.toLocaleString()} messages from ${D.sources.length} sources, ` +
+  `${D.meta.first} to ${D.meta.last}. Real Treasury yields, simulated messages. Extractor: ${D.meta.extractor}.`;
+
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll("section").forEach((s) => s.classList.toggle("on", s.id === b.dataset.tab));
+});
+
+/* ---------------------------------------------------------------- Today */
+function view(inst, dir) {
+  if (OUTRIGHT.includes(inst)) return dir < 0 ? `${inst} yield lower (long)` : `${inst} yield higher (short)`;
+  if (inst === "2s5s10s") return dir < 0 ? "2s5s10s lower (receive the belly)" : "2s5s10s higher (pay the belly)";
+  return `${inst} ${dir > 0 ? "steeper" : "flatter"}`;
+}
+const lvl = (inst, x) => x == null ? "" : OUTRIGHT.includes(inst) ? x.toFixed(2) + "%" : x.toFixed(1) + "bp";
+const dayList = Object.keys(D.days);
+const byDay = {};
+D.calls.forEach((c) => (byDay[c.d] = byDay[c.d] || []).push(c));
+
+function renderDay(d) {
+  $("#day").value = d;
+  const info = D.days[d] || { n_in: 0, n_kept: 0 };
+  const all = (byDay[d] || []).slice().sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
+  const top = all.filter((c) => Math.abs(c.w) >= D.meta.thr);
+  const hind = $("#hind").checked;
+  $("#headline").innerHTML = info.n_in
+    ? `<b>${info.n_in}</b> messages received, <b>${top.length}</b> shown below.`
+    : "No messages on this date.";
+  let h = `<tr><th>Rank</th><th>Source</th><th>Type</th><th>Signal</th><th>Levels</th><th class="num">Horizon</th><th class="num">Weight</th>${hind ? '<th class="num">Outcome</th>' : ""}</tr>`;
+  top.forEach((c, i) => {
+    const fade = c.w < 0, dir = fade ? -c.dir : c.dir;
+    const levels = c.e != null ? `${lvl(c.i, c.e)} &rarr; ${lvl(c.i, c.tg)}, stop ${lvl(c.i, c.st)}` : "";
+    const res = c.o == null ? "open" : `${sg((fade ? -1 : 1) * c.bp, 1)}bp`;
+    h += `<tr class="click" data-id="${c.id}"><td class="muted">${i + 1}</td><td>${esc(SRC[c.s].name)}</td>` +
+      `<td>${TYPE_NAME[c.ty]}</td><td>${view(c.i, dir)} ${fade ? '<span class="tag fade">fade</span>' : ""}</td>` +
+      `<td class="small">${fade ? "" : levels}</td><td class="num">${c.h}d</td><td class="num">${sg(c.w)}</td>` +
+      (hind ? `<td class="num ${c.o == null ? "muted" : cl((fade ? -1 : 1) * c.bp)}">${res}</td>` : "") + `</tr>`;
+  });
+  $("#digest").innerHTML = top.length ? h : "";
+  const rest = all.length - top.length;
+  $("#rest").textContent = info.n_in
+    ? `Not shown: ${info.n_in - info.n_kept} filtered out as chatter, ${info.n_kept - all.length} with no clear view, ` +
+      `${rest} below the weight threshold of ${D.meta.thr}. ` +
+      (hind ? `Outcome is the move in the signal's favour over the stated horizon. It was not known on the day.` : "")
+    : "";
+  document.querySelectorAll("#digest tr.click").forEach((tr) => tr.onclick = () => {
+    const open = tr.nextSibling && tr.nextSibling.classList && tr.nextSibling.classList.contains("detail");
+    document.querySelectorAll("#digest tr.detail").forEach((x) => x.remove());
+    if (open) return;
+    const c = D.calls.find((x) => x.id === tr.dataset.id), fade = c.w < 0;
+    const why = fade
+      ? `Past ${TYPE_PLURAL[c.ty]} from ${SRC[c.s].name} have lost money on average, so the signal is taken in the opposite direction.`
+      : `Past ${TYPE_PLURAL[c.ty]} from ${SRC[c.s].name} have been profitable on average.`;
+    const row = document.createElement("tr");
+    row.className = "detail";
+    row.innerHTML = `<td colspan="8"><div class="small muted">${esc(c.who)}, ${c.ch}, ${c.tm}</div>` +
+      `<div class="quote">${esc(c.tx)}</div>` +
+      `<div class="small">${why} Weight on the day ${sg(c.w)}, desk prior ${sg(c.p)}. ` +
+      `The source's view was ${view(c.i, c.dir)}.</div>` +
+      (function () {
+        const before = past(c.s, c.ty, c.d), done = before.filter((x) => x.o != null);
+        if (!before.length) return `<p class="small muted">No earlier ${TYPE_PLURAL[c.ty]} from this source.</p>`;
+        const hits = done.filter((x) => x.o > 0).length;
+        return `<p class="small" style="margin-top:10px">Track record before this date: ${before.length} ${TYPE_PLURAL[c.ty]}, ` +
+          `${done.length ? pct(hits / done.length) : "n/a"} correct. Most recent ${Math.min(6, before.length)} shown. ` +
+          `<button class="link" id="full">Full history</button></p>` + histTable(before.slice(0, 6), false);
+      })() + `</td>`;
+    tr.after(row);
+    const full = row.querySelector("#full");
+    if (full) full.onclick = (e) => { e.stopPropagation(); document.querySelector("[data-tab=sources]").click(); showHistory(c.s, c.ty); };
+  });
+}
+const step = (n) => { const i = dayList.indexOf($("#day").value); const j = Math.min(dayList.length - 1, Math.max(0, i + n)); renderDay(dayList[j]); };
+$("#prev").onclick = () => step(-1);
+$("#next").onclick = () => step(1);
+$("#hind").onchange = () => renderDay($("#day").value);
+$("#day").min = D.meta.first; $("#day").max = D.meta.last;
+$("#day").onchange = (e) => { const d = e.target.value; renderDay(dayList.find((x) => x >= d) || dayList[dayList.length - 1]); };
+// Open on the most recent day that has a few ranked calls to show.
+const shown = (d) => (byDay[d] || []).filter((c) => Math.abs(c.w) >= D.meta.thr).length;
+renderDay(dayList.slice().reverse().find((d) => shown(d) >= 3) || dayList[dayList.length - 1]);
+
+/* -------------------------------------------------------------- Sources */
+(function () {
+  const cell = {};
+  D.cells.forEach((c) => cell[c.s + c.ty] = c);
+  const tint = (x) => x > 0 ? `rgba(61,220,132,${Math.min(0.5, x * 1.5)})` : `rgba(255,90,79,${Math.min(0.5, -x * 1.5)})`;
+  let h = `<tr><th>Source</th>${TYPES.map((t) => `<th>${TYPE_NAME[t]}</th>`).join("")}<th class="num">Value added</th></tr>`;
+  D.sources.slice().sort((a, b) => b.usd - a.usd).forEach((s) => {
+    h += `<tr><td class="pick" data-code="${s.code}"><span class="cell">${esc(s.name)}<small>${s.code}</small></span></td>`;
+    TYPES.forEach((t) => {
+      const c = cell[s.code + t];
+      if (!c) { h += `<td class="early">no calls</td>`; return; }
+      const early = c.days < D.meta.min_days;
+      h += `<td class="pick" data-code="${s.code}" data-ty="${t}" style="background:${early ? "none" : tint(c.score)}"><span class="cell ${early ? "early" : ""}">${sg(c.score)}` +
+        `<small>prior ${sg(c.prior, 1)}, ${c.days} days${early ? ", limited data" : ""}</small></span></td>`;
+    });
+    h += `<td class="num ${cl(s.usd)}">${usd(s.usd)}</td></tr>`;
+  });
+  $("#grid").innerHTML = h;
+  $("#gridnote").textContent = `Value added = backtest profit from that source's calls. A cell is shaded once d \u2265 ${D.meta.min_days}.`;
+
+  showHistory = function (code, ty) {
+    document.querySelectorAll("#grid td.pick").forEach((td) =>
+      td.classList.toggle("sel", td.dataset.code === code && (td.dataset.ty || "") === (ty || "")));
+    const s = SRC[code], list = past(code, ty, null);
+    const kinds = (ty ? [ty] : TYPES).map((t) => cell[code + t]).filter(Boolean);
+    const lines = kinds.map((c) =>
+      `<tr><td>${TYPE_NAME[c.ty]}</td><td class="num">${c.calls}</td><td class="num">${c.days}</td><td class="num">${pct(c.hit)}</td>` +
+      `<td class="num ${cl(c.avg)}">${sg(c.avg)}</td><td class="num">${c.t == null ? "" : sg(c.t, 1)}</td><td class="num">${sg(c.prior, 1)}</td>` +
+      `<td class="num ${cl(c.score)}">${sg(c.score)}</td><td class="num ${cl(c.usd)}">${usd(c.usd)}</td></tr>`).join("");
+    $("#hist").innerHTML = `<h2>Track record: ${esc(s.name)}, ${ty ? TYPE_PLURAL[ty] : "all message types"}</h2>` +
+      `<div class="small muted">Desk notes</div><div class="quote">${esc(s.notes || "none")}</div>` +
+      `<table class="small"><tr><th>Type</th><th class="num">Calls</th><th class="num">Days</th><th class="num">Hit rate</th>` +
+      `<th class="num">Avg outcome</th><th class="num">t-stat</th><th class="num">Prior</th><th class="num">Score</th><th class="num">Value added</th></tr>${lines}</table>` +
+      `<p class="small muted" style="margin-top:12px">Cumulative outcome in standard deviations. A steady rise indicates consistent skill. A flat or erratic line does not.</p>${spark(list)}` +
+      `<p class="small muted">${list.length} calls, most recent first. Move is the change in basis points in the direction the source called. Result is that move relative to a typical move over the same horizon. Hover over a message to read it in full.</p>` +
+      `<div class="hbox">${histTable(list, !ty)}</div>`;
+    $("#hist").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+  document.querySelectorAll("#grid td.pick").forEach((td) => td.onclick = () => showHistory(td.dataset.code, td.dataset.ty));
+})();
+
+/* ------------------------------------------------------------- Evidence */
+function lineChart(days, series) {
+  const W = 1000, H = 300, L = 62, R = 190, T = 12, B = 26;
+  const all = series.flatMap((s) => s.v), lo = Math.min(0, ...all), hi = Math.max(...all);
+  const x = (i) => L + (W - L - R) * i / (days.length - 1), y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  let g = "";
+  const stepY = Math.pow(10, Math.floor(Math.log10(hi - lo))) / 2;
+  for (let v = Math.ceil(lo / stepY) * stepY; v <= hi; v += stepY)
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#1f1f1f"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${usd(v / 1000)}k</text>`;
+  let last = "";
+  days.forEach((d, i) => { const m = d.slice(0, 7); if (m !== last && i > 0 && +d.slice(5, 7) % 2 === 1) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${m}</text>`; last = m; });
+  const oi = days.findIndex((d) => d >= D.meta.oos);
+  if (oi > 0) g += `<line x1="${x(oi)}" x2="${x(oi)}" y1="${T}" y2="${H - B}" stroke="#555" stroke-dasharray="3 3"/><text x="${x(oi) + 6}" y="${T + 10}">out of sample from here</text>`;
+  const ends = series.map((s) => ({ s, y: y(s.v[s.v.length - 1]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+  series.forEach((s) => g += `<path d="${s.v.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("")}" fill="none" stroke="${s.c}" stroke-width="${s.w}" ${s.dash ? 'stroke-dasharray="5 4"' : ""}/>`);
+  ends.forEach((e) => g += `<text x="${W - R + 8}" y="${e.y + 4}" style="fill:${e.s.c}">${e.s.name}</text>`);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Cumulative profit of three strategies">${g}</svg>`;
+}
+function scatter(points) {
+  const W = 460, H = 330, L = 48, R = 14, T = 12, B = 40, lo = -0.35, hi = 0.6, ylo = -0.25, yhi = 0.4;
+  const x = (v) => L + (W - L - R) * (v - lo) / (hi - lo), y = (v) => T + (H - T - B) * (1 - (v - ylo) / (yhi - ylo));
+  let g = `<line x1="${x(0)}" x2="${x(0)}" y1="${T}" y2="${H - B}" stroke="#333"/><line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#333"/>`;
+  [-0.2, 0, 0.2, 0.4].forEach((v) => g += `<text x="${x(v)}" y="${H - B + 15}" text-anchor="middle">${sg(v, 1)}</text><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${sg(v, 1)}</text>`);
+  g += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle">true skill (hidden from the scorer)</text><text transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">learned score</text>`;
+  points.forEach((p) => { const early = p.days < D.meta.min_days;
+    g += `<circle cx="${x(p.true)}" cy="${y(p.score)}" r="${early ? 3 : 4.5}" fill="${early ? "#000" : "#f5a623"}" stroke="${early ? "#777" : "#000"}" fill-opacity="0.9"><title>${SRC[p.s].name}, ${TYPE_NAME[p.ty]}: true ${sg(p.true)}, learned ${sg(p.score)}, prior ${sg(p.prior, 1)}, ${p.days} days</title></circle>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Learned score against hidden skill">${g}</svg>`;
+}
+function rankChart(R) {
+  const W = 1000, H = 250, L = 62, Rm = 20, T = 14, B = 44, ks = Object.keys(R.by_k);
+  const rows = ks.flatMap((k) => R.by_k[k].rows), lo = Math.min(0, ...rows.map((r) => r.avg_ci[0])), hi = Math.max(...rows.map((r) => r.avg_ci[1]));
+  const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), gw = (W - L - Rm) / ks.length;
+  let g = "";
+  for (let v = Math.ceil(lo * 10) / 10; v <= hi; v += 0.1)
+    g += `<line x1="${L}" x2="${W - Rm}" y1="${y(v)}" y2="${y(v)}" stroke="${Math.abs(v) < 1e-9 ? "#555" : "#1f1f1f"}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${sg(v, 1)}</text>`;
+  ks.forEach((k, gi) => {
+    const r = R.by_k[k];
+    g += `<text x="${L + gw * (gi + 0.5)}" y="${H - 6}" text-anchor="middle">top ${k} per day, ${r.eligible_days} days</text>`;
+    r.rows.forEach((m, i) => {
+      const x = L + gw * gi + gw * (i + 1.5) / 7, c = i < 2 ? "#9a8f7a" : "#f5a623";
+      g += `<line x1="${x}" x2="${x}" y1="${y(m.avg_ci[0])}" y2="${y(m.avg_ci[1])}" stroke="${c}" stroke-width="1.5"/>` +
+        `<line x1="${x - 5}" x2="${x + 5}" y1="${y(m.avg_ci[0])}" y2="${y(m.avg_ci[0])}" stroke="${c}"/><line x1="${x - 5}" x2="${x + 5}" y1="${y(m.avg_ci[1])}" y2="${y(m.avg_ci[1])}" stroke="${c}"/>` +
+        `<circle cx="${x}" cy="${y(m.avg)}" r="4" fill="${c}"><title>${m.name}: ${sg(m.avg)} [${sg(m.avg_ci[0])}, ${sg(m.avg_ci[1])}]</title></circle>` +
+        `<text x="${x}" y="${H - B + 16}" text-anchor="middle" style="fill:${c}">${m.key}</text>`;
+    });
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Average outcome of each model's top picks with 95% intervals">${g}</svg>`;
+}
+function rankSection(R, Wd) {
+  const ci = (v, c) => `<span class="${c[0] > 0 ? "pos" : c[1] < 0 ? "neg" : ""}">${sg(v)}</span> <span class="muted">[${sg(c[0])}, ${sg(c[1])}]</span>`;
+  const head = `<tr><th>Model</th><th class="num">Avg outcome</th><th class="num">Hit rate</th><th class="num">vs random (A)</th><th class="num">vs source score (C)</th></tr>`;
+  let t = "";
+  Object.entries(R.by_k).forEach(([k, r]) => {
+    t += `<tr><th colspan="5">Top ${k} per day, ${r.eligible_days} eligible days, ${pct(r.coverage)} of days</th></tr>` + (t ? "" : head);
+    t += r.rows.map((m) => `<tr><td>${m.key}. ${m.name}</td><td class="num">${sg(m.avg)}</td><td class="num">${pct(m.hit)}</td>` +
+      `<td class="num">${m.key === "A" ? "" : ci(m.lift_random, m.lift_random_ci)}</td><td class="num">${m.key === "C" ? "" : ci(m.lift_source, m.lift_source_ci)}</td></tr>`).join("");
+  });
+  const parts = [["filtering", "Filtering, B minus A"], ["ranking", "Ranking, C minus B"], ["conviction_increment", "Conviction, E minus C"]];
+  const w = (sc, k, p) => Wd ? ci(Wd[sc].by_k[k][p].mean, [Wd[sc].by_k[k][p].lo, Wd[sc].by_k[k][p].hi]) : "";
+  const split = Object.keys(R.by_k).map((k) => parts.map(([p, name], i) => `<tr><td>${i ? "" : "Top " + k}</td><td>${name}</td><td class="num">${ci(R.by_k[k][p].value, R.by_k[k][p].ci)}</td>` +
+    `<td class="num">${w("skilled", k, p)}</td><td class="num">${w("zero", k, p)}</td></tr>`).join("")).join("");
+  const reg = R.conviction.regression_oos, b = Wd && Wd.skilled.b2_oos;
+  return `
+  <h2>Ranking quality</h2>
+  <pre class="f">A  random, all calls          B  random, w ≥ ${D.meta.thr}
+C  rank by w                  D  rank by conviction         E  rank by w × m(conviction)
+
+filtering = B − A             ranking = C − B               conviction = E − C</pre><p class="muted">Average outcome of each rule's top K calls a day, same days for all. w is the source weight. 95% intervals from a paired block bootstrap.</p>
+  ${rankChart(R)}
+  <table>${t}</table>
+  <p class="muted">Green or red: the interval excludes zero.</p>
+  <table><tr><th></th><th>Where the value comes from</th><th class="num">This run</th><th class="num">${Wd ? Wd.skilled.seeds + " simulated sets" : ""}</th><th class="num">${Wd ? "Zero-skill control" : ""}</th></tr>${split}</table>
+  <pre class="f">outcome = b0 + b1 &times; w + b2 &times; w &times; (conviction &minus; 2)      b2 = ${sg(reg.b2)}, t = ${reg.t.toFixed(1)}${b ? `      simulated sets: b2 = ${sg(b.mean)} [${sg(b.lo)}, ${sg(b.hi)}]` : ""}</pre>${Wd ? `<p class="muted">Simulated sets: ${Wd.skilled.seeds} fresh draws, answer key with ${pct(Wd.read_errors)} of directions flipped, no model. Control: every skill set to zero.</p>` : ""}`;
+}
+(function () {
+  const S = Object.fromEntries(D.strategies.map((s) => [s.key, s])), L = S.w_learned, E = S.w_equal, F = D.funnel;
+  const top = D.buckets[D.buckets.length - 1], bot = D.buckets[0];
+  const row = (s, k) => `<tr><td>${s.name}</td><td class="num">${s[k].calls.toLocaleString()}</td><td class="num">${pct(s[k].hit_rate)}</td>` +
+    `<td class="num">${usd(s[k].total_usd)}</td><td class="num">${usd(s[k].vol_usd)}</td><td class="num">${s[k].sharpe.toFixed(1)}</td><td class="num">${s[k].t_stat.toFixed(1)}</td></tr>`;
+  const head = `<tr><th>Strategy</th><th class="num">Calls</th><th class="num">Hit rate</th><th class="num">Profit</th><th class="num">Annual vol</th><th class="num">Sharpe</th><th class="num">t-stat</th></tr>`;
+  const maxB = Math.max(...D.buckets.map((b) => Math.abs(b.avg)));
+  $("#ev").innerHTML = `
+  <div class="stats">
+    <div class="stat"><b>${L.oos.sharpe.toFixed(1)} vs ${E.oos.sharpe.toFixed(1)}</b><span>Sharpe ratio of learned weights vs equal weight, at the same risk (out of sample)</span></div>
+    <div class="stat"><b>${D.truth.learned.toFixed(2)}</b><span>correlation between learned scores and true skill (desk priors alone: ${D.truth.prior.toFixed(2)})</span></div>
+    <div class="stat"><b>${pct(top.hit)} vs ${pct(bot.hit)}</b><span>hit rate of the highest-weighted fifth of calls vs the lowest (out of sample)</span></div>
+    <div class="stat"><b>${pct(F.extraction_right)}</b><span>of genuine messages parsed correctly (type, instrument and direction)</span></div>
+  </div>
+
+  <h2>Does source weighting improve returns?</h2>
+  <pre class="f">outcome  = sign &times; &Delta;yield over h days / (&sigma; daily, 250d &times; &radic;h)
+position = weight / (&sigma; &times; &radic;h) &times; target vol / book vol, 60d      fixed at entry
+P&amp;L, day = &Sigma; position &times; sign &times; &Delta;yield, day                 marked daily</pre><p class="muted">Target ${usd(D.meta.usd)} a year for every strategy. Weights use finished calls only. First 40 days not traded. Repeats from one source, type and instrument on a day are one position.</p>
+  ${lineChart(D.curve_days, [
+    { name: "Learned weights", v: D.curves.w_learned, c: "#f5a623", w: 2 },
+    { name: "Equal weight, all sources", v: D.curves.w_equal, c: "#ffffff", w: 1.2 },
+    { name: "Desk priors only", v: D.curves.w_prior, c: "#4aa3ff", w: 1.2, dash: true }])}
+  <div class="scroll"><table><tr><th colspan="7">From ${D.meta.oos}, out of sample</th></tr>${head}${D.strategies.map((s) => row(s, "oos")).join("")}
+  <tr><th colspan="7" style="padding-top:16px">Whole period</th></tr>${D.strategies.map((s) => row(s, "all")).join("")}</table></div>
+  <p class="small muted">These Sharpe ratios are unrealistically high. The simulated banks are, on average, far more skilled than real ones, which also flatters the equal-weight result. The difference between strategies is the meaningful figure, not the level.</p>
+
+  <div class="two">
+    <div>
+      <h2>Do learned scores recover true skill?</h2>
+      <p class="muted">One point per source and type. Hollow: fewer than ${D.meta.min_days} scored days.</p>
+      ${scatter(D.scatter)}
+    </div>
+    <div>
+      <h2>Do higher weights mean better calls?</h2>
+      <p class="muted">Out-of-sample calls in fifths by weight. Last row: calls given zero weight.</p>
+      <table><tr><th>Weight</th><th class="num">Calls</th><th class="num">Hit rate</th><th class="num">Avg outcome</th><th></th></tr>
+      ${D.buckets.map((b) => `<tr><td>${["Lowest fifth", "2nd", "3rd", "4th", "Highest fifth"][b.q - 1]}</td><td class="num">${b.n}</td><td class="num">${pct(b.hit)}</td><td class="num ${cl(b.avg)}">${sg(b.avg)}</td><td><span class="bar ${b.avg < 0 ? "neg" : ""}" style="width:${Math.abs(b.avg) / maxB * 110}px"></span></td></tr>`).join("")}
+      ${D.ignored ? `<tr><td class="muted">Zero weight (ignored)</td><td class="num muted">${D.ignored.n}</td><td class="num muted">${pct(D.ignored.hit)}</td><td class="num ${cl(D.ignored.avg)}">${sg(D.ignored.avg)}</td><td></td></tr>` : ""}</table>
+      <h2>Does stated conviction predict outcomes?</h2>
+      <table><tr><th>Stated conviction</th><th class="num">Calls</th><th class="num">Hit rate</th><th class="num">Avg outcome</th></tr>
+      ${D.conviction.map((c) => `<tr><td>${["Low", "Medium", "High"][c.cv - 1]}</td><td class="num">${c.n}</td><td class="num">${pct(c.hit)}</td><td class="num">${sg(c.avg)}</td></tr>`).join("")}</table>
+    </div>
+  </div>
+
+  ${rankSection(D.ranking, D.ranking_worlds)}
+
+  <h2>Message funnel</h2>
+  <table><tr><th>Stage</th><th class="num">Messages</th><th>Note</th></tr>
+    <tr><td>Received</td><td class="num">${F.messages.toLocaleString()}</td><td></td></tr>
+    <tr><td>Passed rule-based triage</td><td class="num">${F.kept.toLocaleString()}</td><td class="small muted">${F.noise_dropped} of ${F.noise_total} chatter messages removed at no model cost, ${F.real_dropped} genuine ${F.real_dropped === 1 ? "message" : "messages"} lost</td></tr>
+    <tr><td>Extracted as a scoreable call</td><td class="num">${F.scoreable.toLocaleString()}</td><td class="small muted">extractor ${esc(D.meta.extractor)}, message set ${esc(D.meta.message_set)}</td></tr>
+  </table>
+
+  <h2>Limitations</h2>
+  <ul class="muted">
+    <li>Simulated messages. signal = skill &times; future move + noise, cleaner than real skill.</li>
+    <li>Daily closes. Flow is judged on the next close, not intraday.</li>
+    <li>No trading costs. Profit is for comparing strategies only.</li>
+    <li>${D.sources.length * 4} source and type cells, so some look skilled by chance. The prior and the ${D.meta.min_days}-day minimum limit this.</li>
+    <li>Data previews fall on about 35 release days, fewer independent observations than calls.</li>
+  </ul>`;
+})();
+
+/* --------------------------------------------------------- How it works */
+(function () {
+  const F = D.funnel, n = (x) => x.toLocaleString("en-US");
+  const box = (x, y, w, h, title, lines, o = {}) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${o.fill || "#0d0d0d"}" stroke="${o.stroke || "#f5a623"}" ${o.dash ? 'stroke-dasharray="4 3"' : ""}/>` +
+    `<text x="${x + 10}" y="${y + 19}" class="bt" style="fill:${o.title || "#fff"}">${title}</text>` +
+    lines.map((l, i) => `<text x="${x + 10}" y="${y + 36 + i * 15}">${l}</text>`).join("");
+  const step = (y, num, title, l1, l2, stat) => box(296, y, 460, 66, `${num}  ${title}`, [l1, l2]) +
+    (stat ? `<text x="746" y="${y + 19}" text-anchor="end" style="fill:#f5a623">${stat}</text>` : "");
+  const arrow = (d, o = {}) => `<path d="${d}" fill="none" stroke="${o.c || "#f5a623"}" stroke-width="1.3" ${o.dash ? 'stroke-dasharray="4 3"' : ""} marker-end="url(#${o.c ? "ag" : "aa"})"/>`;
+  const svg = `<svg viewBox="0 0 1000 720" width="100%" role="img" aria-label="How the pipeline works">
+  <defs>
+    <marker id="aa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#f5a623"/></marker>
+    <marker id="ag" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#9a8f7a"/></marker>
+    <style>.bt{font-weight:700;letter-spacing:.04em}</style>
+  </defs>
+
+  ${box(14, 20, 126, 66, "DESK REGISTRY", ["hand-written", "view per source"])}
+  ${box(150, 20, 136, 66, "REAL YIELDS", ["Fed curve, daily", "2y 5y 10y 30y"])}
+  ${box(296, 20, 460, 66, "MESSAGES", [`${n(F.messages)} from ${D.sources.length} banks: flow, trade ideas,`, "data previews, market color and chatter"])}
+
+  ${step(126, "1", "TRIAGE", "Simple rules, no model. Removes chatter so the", "reader only sees messages about rates.", `${n(F.kept)} kept`)}
+  ${step(222, "2", "EXTRACT", "A local model (or rules) turns each message into a", "record: type, instrument, direction, horizon, levels.", `${n(F.scoreable)} calls`)}
+  ${step(318, "3", "SCORE EACH CALL", "Move in the called direction over the horizon,", "divided by a normal move of that length.", "outcome")}
+  ${step(414, "4", "LEARN SOURCE SCORES", "Average outcome per source and message type,", "blended with the desk's prior. Past calls only.", `${D.cells.length} scores`)}
+  ${step(510, "5", "WEIGHT TODAY'S MESSAGES", "Each new message takes its source's score as its", "weight. Weak or negative sources get zero.", "weight")}
+
+  ${box(296, 620, 146, 66, "TODAY", ["ranked digest", "for the PM"], { stroke: "#fff" })}
+  ${box(453, 620, 146, 66, "SOURCES", ["scorecard and", "track records"], { stroke: "#fff" })}
+  ${box(610, 620, 146, 66, "EVIDENCE", ["backtest and", "accuracy checks"], { stroke: "#fff" })}
+
+  ${arrow("M526 86V125")}${arrow("M526 192V221")}${arrow("M526 288V317")}${arrow("M526 384V413")}${arrow("M526 480V509")}
+  ${arrow("M369 576V619")}${arrow("M526 576V619")}${arrow("M683 576V619")}
+  ${arrow("M218 86V351H295")}
+  ${arrow("M77 86V447H295")}
+  <text x="226" y="344">prices</text><text x="85" y="440">priors</text>
+
+  ${arrow("M756 351H776V543H757", { dash: true })}
+  <text transform="translate(790 447) rotate(90)" text-anchor="middle" style="fill:#f5a623">results feed the next day's weights</text>
+
+  <line x1="812" y1="8" x2="812" y2="712" stroke="#555" stroke-dasharray="2 4"/>
+  <text x="822" y="14" style="fill:#9a8f7a">SIMULATION SIDE</text>
+  ${box(822, 20, 168, 66, "HIDDEN SKILL", ["true skill of each", "bank, per type"], { stroke: "#9a8f7a", dash: true, title: "#9a8f7a" })}
+  ${box(822, 126, 168, 66, "ANSWER KEY", ["what each message", "really said"], { stroke: "#9a8f7a", dash: true, title: "#9a8f7a" })}
+  ${arrow("M822 53H757", { c: "#9a8f7a", dash: true })}
+  <text x="789" y="46" text-anchor="middle">writes</text>
+  ${arrow("M906 192V653H757", { c: "#9a8f7a", dash: true })}
+  <text x="914" y="300">used only</text><text x="914" y="315">to grade</text><text x="914" y="330">the result</text>
+  <text x="914" y="390">steps 1 to 5</text><text x="914" y="405">never read</text><text x="914" y="420">this side</text>
+  </svg>`;
+  $("#flow").innerHTML = svg + `
+  <h2>In words</h2>
+  <ul>
+    <li><b style="color:#fff">Inputs.</b> Real Treasury yields, messages, the desk's view of each source.</li>
+    <li><b style="color:#fff">1, 2.</b> Rules drop chatter. A local model turns each message into a record.</li>
+    <li><b style="color:#fff">3.</b> outcome = sign &times; &Delta;yield / (&sigma; &times; &radic;h), once the horizon has passed.</li>
+    <li><b style="color:#fff">4.</b> score = (d &times; avg + k &times; prior) / (d + k), per source and message type.</li>
+    <li><b style="color:#fff">5.</b> weight = max(score, 0). Messages are ranked by weight. Repeats daily.</li>
+    <li><b style="color:#fff">Simulation side.</b> True skill is known and hidden from steps 1 to 5. It is used only to grade the result.</li>
+  </ul>`;
+})();
+</script>
+</body>
+</html>

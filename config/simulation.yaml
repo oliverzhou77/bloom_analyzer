@@ -1,0 +1,101 @@
+# Settings for the fake message generator.
+#
+# This file is the ANSWER KEY. It says how good each source really is at each
+# kind of message. Only the generator reads it. The triage, extraction and
+# scoring code must never read it, so that at the end we can check whether the
+# scores they learn match the truth written here.
+#
+# skill is a number between -1 and 1. It is the correlation between the
+# source's hidden signal and the move that actually happened next.
+#   0.0   no better than a coin flip
+#   0.2   decent, hard to see without a few dozen calls
+#   0.45  very good
+#   < 0   reliably wrong (worth fading)
+#
+# Most cells are zero on purpose. Most of what a desk receives has no edge,
+# and a few sources are good at one thing. See docs/rerun_plan.md.
+
+seed: 7
+n_messages: 2000
+
+# Real market window. Messages are dated on real trading days in this range.
+start_date: "2025-11-03"
+end_date: "2026-12-04"
+
+# How many trading days after the message each kind of call is judged over.
+horizon_days:
+  flow: 1
+  color: 2
+  preview: 1          # from the close before the release to the release-day close
+  idea: [5, 10, 15, 20]
+
+sources:
+  - code: HALV
+    name: Halvorsen Markets
+    volume: 1.4
+    style: terse
+    mix:   {flow: 0.50, idea: 0.20, preview: 0.05, color: 0.10, noise: 0.15}
+    skill: {flow: 0.45, idea: 0.00, preview: 0.00, color: 0.00}
+
+  - code: KEST
+    name: Kestrel Capital Markets
+    volume: 1.0
+    style: normal
+    mix:   {flow: 0.15, idea: 0.45, preview: 0.05, color: 0.20, noise: 0.15}
+    skill: {flow: 0.00, idea: 0.40, preview: 0.00, color: 0.00}
+
+  - code: BRWT
+    name: Brightwater Securities
+    volume: 0.9
+    style: verbose
+    mix:   {flow: 0.05, idea: 0.20, preview: 0.45, color: 0.15, noise: 0.15}
+    skill: {flow: 0.00, idea: 0.00, preview: 0.50, color: 0.00}
+
+  - code: MRLW
+    name: Marlowe & Finch
+    volume: 1.0
+    style: normal
+    mix:   {flow: 0.25, idea: 0.25, preview: 0.10, color: 0.25, noise: 0.15}
+    skill: {flow: 0.10, idea: 0.10, preview: 0.10, color: 0.10}
+
+  - code: PMBG
+    name: Pemberton Global
+    volume: 1.8
+    style: normal
+    mix:   {flow: 0.25, idea: 0.25, preview: 0.10, color: 0.20, noise: 0.20}
+    skill: {flow: 0.00, idea: 0.00, preview: 0.00, color: 0.00}
+
+  - code: OSTR
+    name: Ostrander Bank
+    volume: 1.0
+    style: normal
+    mix:   {flow: 0.30, idea: 0.35, preview: 0.05, color: 0.15, noise: 0.15}
+    skill: {flow: 0.00, idea: -0.25, preview: 0.00, color: 0.00}
+
+  - code: TDWL
+    name: Tidewell Partners
+    volume: 0.8
+    style: terse
+    mix:   {flow: 0.15, idea: 0.10, preview: 0.05, color: 0.55, noise: 0.15}
+    skill: {flow: 0.00, idea: 0.00, preview: 0.00, color: 0.35}
+
+  - code: CRGN
+    name: Corrigan Rates
+    volume: 0.9
+    style: terse
+    mix:   {flow: 0.40, idea: 0.30, preview: 0.05, color: 0.10, noise: 0.15}
+    skill: {flow: 0.30, idea: 0.20, preview: 0.00, color: 0.00}
+
+  - code: ASHB
+    name: Ashby Street Advisors
+    volume: 0.25
+    style: verbose
+    mix:   {flow: 0.00, idea: 0.75, preview: 0.10, color: 0.05, noise: 0.10}
+    skill: {flow: 0.00, idea: 0.45, preview: 0.00, color: 0.00}
+
+  - code: NGTE
+    name: Northgate Financial
+    volume: 0.9
+    style: verbose
+    mix:   {flow: 0.10, idea: 0.30, preview: 0.20, color: 0.20, noise: 0.20}
+    skill: {flow: 0.00, idea: 0.00, preview: 0.00, color: 0.00}
